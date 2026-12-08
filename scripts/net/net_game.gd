@@ -33,17 +33,7 @@ const MAPS := {
 		"ambient": 0.55, "sun": 0.55, "exposure": 0.85,
 		"probe_size": Vector3(25, 7, 25), "probe_pos": Vector3(0, 2.5, 0), "probe_interior": true,
 	},
-	"house": {
-		"label": "House / Mansion",
-		"script": "res://scripts/core/house_builder.gd",
-		"spawn": Vector3(-8.0, 0.6, -4.0),
-		"require": "res://assets/maps/furniture/couch.gltf",
-		"ambient": 0.55, "sun": 1.0, "exposure": 1.0, "ssil": true,
-		"warm_ambient": Color(0.50, 0.47, 0.44),
-		"probe_size": Vector3(25, 5, 17), "probe_pos": Vector3(0, 2, 0), "probe_interior": true,
-		"low_ceiling": true,
-	},
-}
+	}
 ## Scoring: hiders earn points while visible to a seeker; closer = faster.
 const VIS_RANGE := 30.0
 const SCORE_RATE := 60.0
