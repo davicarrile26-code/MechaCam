@@ -45,9 +45,9 @@ var decided_seeker_id: int = 1
 var game_mode: int = 0
 ## Who starts as seeker (1+ ids). Generalised from a single seeker for Double.
 var seeker_ids: Array = []
-## Map the host picked; replicated to everyone at match start so all players
-## load the SAME arena. Keys must match NetGame.MAPS ("sponza" / "arena").
-var selected_map: String = "sponza"
+## Map the host picked in the lobby; replicated to every player at match start.
+## Keys must match the bundled choices in NetGame.MAPS.
+var selected_map: String = "backrooms"
 ## Host-set round durations (seconds).
 var prep_seconds: float = 45.0
 var seek_seconds: float = 120.0
