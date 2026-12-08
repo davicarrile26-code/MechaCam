@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.6", "Forward Plus", "GL Compatibility")
 [autoload]
 
 GameState="*res://scripts/core/game_state.gd"
+LocalAccounts="*res://scripts/core/local_accounts.gd"
 Noray="*res://addons/netfox.noray/noray.gd"
 PacketHandshake="*res://addons/netfox.noray/packet-handshake.gd"
 NetSession="*res://scripts/net/net_session.gd"
