@@ -214,7 +214,7 @@ theme_override_constants/separation = 10
 [node name="Label" type="Label" parent="Center/Card/Margin/VBox/HostViaRow"]
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-text = "Connection"
+text = "Network"
 
 [node name="HostVia" type="OptionButton" parent="Center/Card/Margin/VBox/HostViaRow"]
 layout_mode = 2
@@ -251,7 +251,7 @@ theme_override_constants/separation = 10
 [node name="Code" type="LineEdit" parent="Center/Card/Margin/VBox/JoinRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "invite code or server IP"
+placeholder_text = "12-character code (same Wi-Fi only)"
 
 [node name="JoinBtn" type="Button" parent="Center/Card/Margin/VBox/JoinRow"]
 custom_minimum_size = Vector2(90, 0)
