@@ -16,21 +16,13 @@ const PLAYER_SCENE := preload("res://scenes/characters/net_player.tscn")
 ## at match start (NetSession._begin) so all players build the same arena.
 ## Maps are built locally on each device; missing optional assets fall back to Backrooms.
 const MAPS := {
-	"backrooms": {
-		"label": "Backrooms",
-		"script": "res://scripts/core/backrooms_builder.gd",
-		"spawn": Vector3(-10.5, 0.4, 0.0),
-		"ambient": 0.85, "sun": 0.5, "exposure": 1.0,
-		"probe_size": Vector3(43, 4, 36), "probe_pos": Vector3(0, 1.5, 0), "probe_interior": true,
-		# Low flat ceiling right at wall height — cap wall-climbs at head height so
-		# the orbit camera can't poke through it (see net_player _headroom_clear).
-		"low_ceiling": true,
-	},
-	"warehouse": {
-		"label": "Warehouse",
-		"script": "res://scripts/core/warehouse_builder.gd",
-		"spawn": Vector3(0.0, 0.5, 12.0),
-		"ambient": 0.7, "sun": 1.1, "exposure": 1.0,
+	"mini_arena": {
+		"label": "Mini Arena (Kenney)",
+		"script": "res://scripts/core/kenney_mini_arena_builder.gd",
+		"spawn": Vector3(-16.0, 0.6, -14.0),
+		"require": "res://assets/maps/kenney_mini_arena/wall.glb",
+		"ambient": 0.85, "sun": 1.0, "exposure": 1.0,
+		"probe_size": Vector3(42, 8, 42), "probe_pos": Vector3(0, 3, 0),
 	},
 	"dungeon": {
 		"label": "Dungeon (KayKit)",
@@ -49,16 +41,7 @@ const MAPS := {
 		"ambient": 0.55, "sun": 1.0, "exposure": 1.0, "ssil": true,
 		"warm_ambient": Color(0.50, 0.47, 0.44),
 		"probe_size": Vector3(25, 5, 17), "probe_pos": Vector3(0, 2, 0), "probe_interior": true,
-		"low_ceiling": true,  # roofed interior — cap wall-climbs at head height
-	},
-	"bluehour": {
-		"label": "Blue Hour (cliffside)",
-		"script": "res://scripts/core/bluehour_builder.gd",
-		"spawn": Vector3(-6.0, 6.6, 0.0),
-		# Builder overrides the environment for the storm mood a frame later;
-		# these are just the pre-mood values so nothing flashes bright first.
-		"ambient": 0.9, "sun": 0.45, "exposure": 0.92,
-		"probe_size": Vector3(48, 20, 34), "probe_pos": Vector3(-6, 6, 0),
+		"low_ceiling": true,
 	},
 }
 ## Scoring: hiders earn points while visible to a seeker; closer = faster.
@@ -130,14 +113,14 @@ func _cli_map() -> String:
 		var s := String(a)
 		if s.begins_with("--map="):
 			return s.substr("--map=".length())
-	return "backrooms"  # bundled procedural map; safe default
+	return "mini_arena"  # bundled Kenney map; safe default
 
 
 func _start_dedicated_server() -> void:
 	# VPS entry: a server with no player of its own; clients connect outbound by
 	# the VPS public IP (works through any NAT). Configured via CLI args:
 	#   --dedicated [--map=backrooms] [--mode=random|decided] [--prep=N] [--seek=N]
-	var map_id := "backrooms"  # default needs no downloaded assets
+	var map_id := "mini_arena"  # bundled CC0 Kenney map
 	var gmode := NetSession.Mode.RANDOM
 	var play_mode := 0  # game mode: 0 Normal · 1 Infection · 2 Double
 	var prep := 45.0
@@ -177,10 +160,10 @@ func _build_map(map_id: String) -> void:
 	for c in _map_root.get_children():
 		_map_root.remove_child(c)
 		c.queue_free()
-	var info: Dictionary = MAPS.get(map_id, MAPS["backrooms"])
+	var info: Dictionary = MAPS.get(map_id, MAPS["mini_arena"])
 	if info.has("require") and not ResourceLoader.exists(info["require"]):
 		push_warning("[net] map '%s' assets missing — using Backrooms" % map_id)
-		info = MAPS["backrooms"]
+		info = MAPS["mini_arena"]
 	# Wall-climb ceiling cap is only needed on low, flat-ceiling interiors — on
 	# open/ornate maps (Sponza) it would false-trip on cornices and stop climbs.
 	low_ceiling = info.get("low_ceiling", false)
