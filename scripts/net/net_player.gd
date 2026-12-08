@@ -142,6 +142,7 @@ func _ready() -> void:
 		controls.movement_changed.connect(_on_touch_movement)
 		controls.fire_pressed.connect(_on_touch_fire)
 		controls.taunt_pressed.connect(_on_touch_taunt)
+		controls.wall_pressed.connect(_on_touch_wall)
 		controls.show_for(is_seeker())
 		_pause_menu = PAUSE_MENU.instantiate()
 		add_child(_pause_menu)
@@ -253,10 +254,7 @@ func _process(_delta: float) -> void:
 		_do_whistle()
 	# Hider wall-stick toggle (F).
 	if Input.is_action_just_pressed("interact") and not _menu_open and _can_act():
-		if _stuck:
-			_unstick()
-		else:
-			_try_stick()
+		_toggle_wall_stick()
 		return
 	# Hider menus.
 	if Input.is_action_just_pressed("paint_menu"):
@@ -277,6 +275,19 @@ func _on_touch_fire() -> void:
 func _on_touch_taunt() -> void:
 	if _is_mine and not is_seeker() and _can_act() and not _pause_open and not caught and not _menu_open:
 		_do_whistle()
+
+
+func _on_touch_wall() -> void:
+	if not _is_mine or is_seeker() or not _can_act() or _pause_open or caught or _menu_open:
+		return
+	_toggle_wall_stick()
+
+
+func _toggle_wall_stick() -> void:
+	if _stuck:
+		_unstick()
+	else:
+		_try_stick()
 
 
 func _toggle_pause() -> void:
