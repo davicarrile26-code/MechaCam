@@ -51,6 +51,19 @@ jobs:
           export_debug: true
           verbose: true
 
+      - name: Collect exported APK
+        shell: bash
+        run: |
+          mkdir -p builds/android
+          APK_PATH="$(find "$HOME/.local/share/godot/builds" -type f -name 'MechaCam.apk' -print -quit)"
+          if [ -z "$APK_PATH" ]; then
+            echo "Godot did not produce MechaCam.apk"
+            find "$HOME/.local/share/godot/builds" -maxdepth 4 -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          cp "$APK_PATH" builds/android/MechaCam.apk
+          ls -lh builds/android/MechaCam.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
