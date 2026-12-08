@@ -201,21 +201,21 @@ func _sb(c: Color) -> StyleBoxFlat:
 	s.content_margin_bottom = 7
 	return s
 
-func _on_use_server_toggled(on: bool) -> void:
-	_server_row.visible = on
-	_join_server_btn.visible = on
-	_mode_row.visible = not on
-	_map_row.visible = not on
-	_host_via_row.visible = not on
-	_host_btn.visible = not on
-	_sep.visible = not on
-	_join_row.visible = not on
-	_advanced.visible = not on
-	_timer_row.visible = _advanced.button_pressed and not on
-	_relay_row.visible = _advanced.button_pressed and not on and _host_via.selected == HostVia.RELAY
+func _on_use_server_toggled(_on: bool) -> void:
+	_server_row.visible = false
+	_join_server_btn.visible = false
+	_mode_row.visible = true
+	_map_row.visible = true
+	_host_via_row.visible = false
+	_host_btn.visible = true
+	_sep.visible = true
+	_join_row.visible = true
+	_advanced.visible = true
+	_timer_row.visible = _advanced.button_pressed
+	_relay_row.visible = false
 
 func _on_host_via_selected(_index: int) -> void:
-	_relay_row.visible = _advanced.button_pressed and _host_via.selected == HostVia.RELAY
+	_relay_row.visible = false
 
 func _on_join_server() -> void:
 	var addr := _server_ip.text.strip_edges()
