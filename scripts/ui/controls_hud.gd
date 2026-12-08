@@ -4,6 +4,7 @@ class_name ControlsHud
 signal movement_changed(value: Vector2)
 signal fire_pressed
 signal taunt_pressed
+signal wall_pressed
 ## Touch controls for mobile. Desktop players keep the keyboard/mouse.
 
 const JOY_RADIUS := 76.0
@@ -74,6 +75,7 @@ class TouchOverlay extends Control:
 	var is_seeker := false
 	var stick_id := -1
 	var fire_id := -1
+	var wall_id := -1
 	var stick := Vector2.ZERO
 
 	func _ready() -> void:
@@ -88,6 +90,12 @@ class TouchOverlay extends Control:
 		var knob := center + stick * 43.0
 		draw_circle(knob, 34.0, Color(1.0, 0.35, 0.10, 0.82))
 		draw_arc(knob, 34.0, 0.0, TAU, 48, Color(1.0, 0.76, 0.42, 0.95), 3.0)
+
+		if not is_seeker:
+			var wall_center := Vector2(size.x * 0.84, size.y * 0.58)
+			draw_circle(wall_center, 52.0, Color(0.12, 0.22, 0.42, 0.86))
+			draw_arc(wall_center, 52.0, 0.0, TAU, 64, Color(0.42, 0.72, 1.0, 0.98), 4.0)
+			draw_string(ThemeDB.fallback_font, wall_center + Vector2(-34.0, 6.0), "GRUDAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 
 		if is_seeker:
 			var fire_center := Vector2(size.x * 0.84, size.y * 0.78)
@@ -104,12 +112,17 @@ class TouchOverlay extends Control:
 		var size := get_viewport_rect().size
 		var stick_center := Vector2(size.x * 0.16, size.y * 0.78)
 		var action_center := Vector2(size.x * 0.84, size.y * 0.78)
+		var wall_center := Vector2(size.x * 0.84, size.y * 0.58)
 
 		if event is InputEventScreenTouch:
 			if event.pressed:
 				if stick_id == -1 and event.position.distance_to(stick_center) <= 124.0:
 					stick_id = event.index
 					_update_stick(event.position, stick_center)
+					get_viewport().set_input_as_handled()
+				elif not is_seeker and wall_id == -1 and event.position.distance_to(wall_center) <= 68.0:
+					wall_id = event.index
+					(get_parent() as ControlsHud).wall_pressed.emit()
 					get_viewport().set_input_as_handled()
 				elif fire_id == -1 and event.position.distance_to(action_center) <= 88.0:
 					fire_id = event.index
@@ -127,6 +140,9 @@ class TouchOverlay extends Control:
 					get_viewport().set_input_as_handled()
 				if event.index == fire_id:
 					fire_id = -1
+					get_viewport().set_input_as_handled()
+				if event.index == wall_id:
+					wall_id = -1
 					get_viewport().set_input_as_handled()
 
 		elif event is InputEventScreenDrag:
