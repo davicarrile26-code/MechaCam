@@ -2,7 +2,7 @@ extends Control
 ## Title screen: local profile, host (with mode) or join (with invite code).
 
 const ROOT := "Center/Card/Margin/VBox"
-enum HostVia { EOS, LAN, DIRECT, RELAY }
+enum HostVia { LAN }
 
 @onready var _username: LineEdit = get_node(ROOT + "/UsernameRow/Username")
 @onready var _mode: OptionButton = get_node(ROOT + "/ModeRow/Mode")
@@ -59,12 +59,14 @@ func _ready() -> void:
 	_join_btn.pressed.connect(_on_join)
 	_join_server_btn.pressed.connect(_on_join_server)
 	_host_via.clear()
-	_host_via.add_item("Internet (Epic Relay)", HostVia.EOS)
-	_host_via.add_item("Local network (LAN)", HostVia.LAN)
-	_host_via.add_item("Direct — auto port-forward", HostVia.DIRECT)
-	_host_via.add_item("Relay (Noray)", HostVia.RELAY)
-	_host_via.select(HostVia.EOS)
-	_host_via.item_selected.connect(_on_host_via_selected)
+	_host_via.add_item("Local network (same Wi-Fi)", 0)
+	_host_via.select(0)
+	_host_via_row.visible = false
+	_relay_row.visible = false
+	_use_server.visible = false
+	_server_row.visible = false
+	_join_server_btn.visible = false
+	_status.text = "Local multiplayer: all players must be on the same Wi-Fi network."
 	_server_ip.text = NetSession.DEFAULT_SERVER
 	_use_server.button_pressed = false
 	_use_server.toggled.connect(_on_use_server_toggled)
@@ -241,50 +243,28 @@ func _auto_join(addr: String) -> void:
 		get_tree().quit(1)
 
 func _on_host() -> void:
-	var via := _host_via.selected
-	NetSession.relay_address = _relay.text if via == HostVia.RELAY else ""
+	NetSession.relay_address = ""
 	NetSession.prep_seconds = _hide_spin.value
 	NetSession.seek_seconds = _seek_spin.value
 	NetSession.selected_map = _map.get_item_metadata(_map.selected)
 	NetSession.game_mode = _mode.get_selected_id()
-	var err: int
-	match via:
-		HostVia.EOS:
-			if not EOSNet.available:
-				_set_error("Epic Relay indisponível nesta build. Falta configurar as credenciais EOS e incluir o plugin Android.")
-				return
-			_set_busy("Creating internet room through Epic Relay…")
-			err = await NetSession.host_eos(_username.text, NetSession.Mode.RANDOM)
-		HostVia.RELAY:
-			_set_busy("Connecting to Noray relay…")
-			err = await NetSession.host_game(_username.text, NetSession.Mode.RANDOM, true)
-		HostVia.DIRECT:
-			_set_busy("Checking router for internet access…")
-			err = NetSession.host_direct(_username.text, NetSession.Mode.RANDOM)
-		_:
-			_set_busy("Hosting on local network…")
-			err = await NetSession.host_game(_username.text, NetSession.Mode.RANDOM, false)
+	_set_busy("Creating a room on your local Wi-Fi…")
+	var err: int = await NetSession.host_game(_username.text, NetSession.Mode.RANDOM, false)
 	if err != OK:
-		_set_error("Could not host (" + error_string(err) + "). " + EOSNet.last_error)
+		_set_error("Could not host (" + error_string(err) + ").")
 		return
 	get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 
 func _on_join() -> void:
-	var code := _code.text
-	var err: int
-	if _looks_like_eos_code(code):
-		if not EOSNet.available:
-			_set_error("Epic Relay indisponível nesta build. Falta configurar as credenciais EOS e incluir o plugin Android.")
-			return
-		_set_busy("Joining internet room through Epic Relay…")
-		err = await NetSession.join_eos(_username.text, code)
-	else:
-		var via_relay := _host_via.selected == HostVia.RELAY
-		NetSession.relay_address = _relay.text if via_relay else ""
-		_set_busy("Connecting…")
-		err = await NetSession.join_game(_username.text, code, via_relay)
+	var code := _code.text.strip_edges()
+	if code.is_empty():
+		_set_error("Enter the room code shown by the host.")
+		return
+	NetSession.relay_address = ""
+	_set_busy("Connecting on your local Wi-Fi…")
+	var err: int = await NetSession.join_game(_username.text, code, false)
 	if err != OK:
-		_set_error("Bad invite code or connection failed (%s)." % error_string(err))
+		_set_error("Invalid local room code or connection failed (%s). Make sure both devices use the same Wi-Fi." % error_string(err))
 		return
 	get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 
