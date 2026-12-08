@@ -92,6 +92,7 @@ const VIEW_HALF_COS := 0.5  # ~60° half-cone
 
 var _started: bool = false
 var _built_map: String = ""
+var _score_broadcast_timer: float = 0.0
 ## Spawn positions already handed out this batch — so same-frame spawns don't
 ## overlap (see _on_session_started). Min separation between any two spawns.
 var _used_spawns: Array = []
@@ -473,6 +474,12 @@ func _on_peer_connected(id: int) -> void:
 func _process(delta: float) -> void:
 	if multiplayer.is_server() and GameState.phase == GameState.Phase.SEEK:
 		_accumulate_scores(delta)
+		_score_broadcast_timer += delta
+		if _score_broadcast_timer >= 0.5:
+			_score_broadcast_timer = 0.0
+			for p in _players.get_children():
+				if p.role == NetPlayer.Role.HIDER:
+					p.set_score.rpc(p.score)
 
 
 func _accumulate_scores(delta: float) -> void:
