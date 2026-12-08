@@ -14,16 +14,8 @@ const MAX_PLAYERS := 12
 const PLAYER_SCENE := preload("res://scenes/characters/net_player.tscn")
 ## Selectable maps. The host picks one in the menu; it's replicated to everyone
 ## at match start (NetSession._begin) so all players build the same arena.
-## `require` (optional) is an asset that must exist, else we fall back to arena.
+## Maps are built locally on each device; missing optional assets fall back to Backrooms.
 const MAPS := {
-	"sponza": {
-		"label": "Sponza",
-		"script": "res://scripts/core/sponza_map.gd",
-		"spawn": Vector3(-4.0, 0.6, -2.0),
-		"require": "res://assets/arenas/sponza/Sponza.gltf",
-		# Brightened to match the standalone Sponza scene's tuning.
-		"ambient": 1.5, "sun": 1.8, "exposure": 1.1,
-	},
 	"backrooms": {
 		"label": "Backrooms",
 		"script": "res://scripts/core/backrooms_builder.gd",
@@ -58,12 +50,6 @@ const MAPS := {
 		"warm_ambient": Color(0.50, 0.47, 0.44),
 		"probe_size": Vector3(25, 5, 17), "probe_pos": Vector3(0, 2, 0), "probe_interior": true,
 		"low_ceiling": true,  # roofed interior — cap wall-climbs at head height
-	},
-	"arena": {
-		"label": "Test Arena",
-		"script": "res://scripts/core/arena_builder.gd",
-		"spawn": Vector3(-5.0, 0.1, 6.0),
-		"ambient": 0.6, "sun": 1.0, "exposure": 1.0,
 	},
 	"bluehour": {
 		"label": "Blue Hour (cliffside)",
@@ -117,7 +103,7 @@ func _ready() -> void:
 		_add_minimap()
 		_add_scoreboard()
 	else:
-		_build_map.call_deferred(_cli_map())  # CLI: --map=NAME (default arena)
+		_build_map.call_deferred(_cli_map())  # CLI: --map=NAME (default Backrooms)
 		_start_cli_mode()
 		_add_minimap()
 		_add_scoreboard()
@@ -144,7 +130,7 @@ func _cli_map() -> String:
 		var s := String(a)
 		if s.begins_with("--map="):
 			return s.substr("--map=".length())
-	return "arena"  # light + always-bundled; safe default for a small VPS
+	return "backrooms"  # bundled procedural map; safe default
 
 
 func _start_dedicated_server() -> void:
@@ -185,16 +171,16 @@ func _start_dedicated_server() -> void:
 
 func _build_map(map_id: String) -> void:
 	# Build the chosen map under MapRoot (each peer does this locally — map
-	# geometry is deterministic and not networked). Falls back to the arena if a
-	# map's assets aren't bundled.
+	# geometry is deterministic and not networked). Falls back to Backrooms if a
+	# map's required assets aren't bundled.
 	_built_map = map_id
 	for c in _map_root.get_children():
 		_map_root.remove_child(c)
 		c.queue_free()
-	var info: Dictionary = MAPS.get(map_id, MAPS["arena"])
+	var info: Dictionary = MAPS.get(map_id, MAPS["backrooms"])
 	if info.has("require") and not ResourceLoader.exists(info["require"]):
-		push_warning("[net] map '%s' assets missing — using arena" % map_id)
-		info = MAPS["arena"]
+		push_warning("[net] map '%s' assets missing — using Backrooms" % map_id)
+		info = MAPS["backrooms"]
 	# Wall-climb ceiling cap is only needed on low, flat-ceiling interiors — on
 	# open/ornate maps (Sponza) it would false-trip on cornices and stop climbs.
 	low_ceiling = info.get("low_ceiling", false)
