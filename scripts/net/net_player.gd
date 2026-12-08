@@ -67,10 +67,11 @@ enum Role { HIDER, SEEKER }
 
 ## Auto-whistle: every hider chirps after this long unless they whistle
 ## manually first (which resets it). Host-toggleable in a fuller build.
-const AUTO_WHISTLE_SECS := 45.0
+const AUTO_WHISTLE_SECS := 25.0
 var _auto_whistle_t: float = AUTO_WHISTLE_SECS
 
 var _is_mine: bool = false
+var _touch_move: Vector2 = Vector2.ZERO
 var _pitch_angle: float = -0.25
 var _paint_menu: FreehandPaintMenu
 var _pose_menu: PoseMenu
@@ -138,6 +139,9 @@ func _ready() -> void:
 			_setup_menus()
 		var controls := ControlsHud.new()
 		add_child(controls)
+		controls.movement_changed.connect(_on_touch_movement)
+		controls.fire_pressed.connect(_on_touch_fire)
+		controls.taunt_pressed.connect(_on_touch_taunt)
 		controls.show_for(is_seeker())
 		_pause_menu = PAUSE_MENU.instantiate()
 		add_child(_pause_menu)
@@ -261,6 +265,20 @@ func _process(_delta: float) -> void:
 		_toggle_menu(_pose_menu)
 
 
+func _on_touch_movement(value: Vector2) -> void:
+	_touch_move = value
+
+
+func _on_touch_fire() -> void:
+	if _is_mine and is_seeker() and _can_act() and not _pause_open and not caught:
+		_fire()
+
+
+func _on_touch_taunt() -> void:
+	if _is_mine and not is_seeker() and _can_act() and not _pause_open and not caught and not _menu_open:
+		_do_whistle()
+
+
 func _toggle_pause() -> void:
 	if _pause_open:
 		_pause_menu.close()  # emits resumed -> _on_pause_resumed
@@ -337,7 +355,7 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
 
-	var in_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var in_dir := _touch_move if (OS.has_feature("android") or OS.has_feature("ios")) else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis := _yaw.global_transform.basis
 	var move := (basis.x * in_dir.x + (-basis.z) * -in_dir.y)
 	move.y = 0.0
