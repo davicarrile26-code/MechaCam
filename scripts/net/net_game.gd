@@ -14,7 +14,7 @@ const MAX_PLAYERS := 12
 const PLAYER_SCENE := preload("res://scenes/characters/net_player.tscn")
 ## Selectable maps. The host picks one in the menu; it's replicated to everyone
 ## at match start (NetSession._begin) so all players build the same arena.
-## Maps are built locally on each device; missing optional assets fall back to Backrooms.
+## Maps are built locally on each device; missing assets fall back to Mini Arena.
 const MAPS := {
 	"mini_arena": {
 		"label": "Mini Arena (Kenney)",
@@ -33,7 +33,7 @@ const MAPS := {
 		"ambient": 0.55, "sun": 0.55, "exposure": 0.85,
 		"probe_size": Vector3(25, 7, 25), "probe_pos": Vector3(0, 2.5, 0), "probe_interior": true,
 	},
-	}
+}
 ## Scoring: hiders earn points while visible to a seeker; closer = faster.
 const VIS_RANGE := 30.0
 const SCORE_RATE := 60.0
@@ -56,7 +56,7 @@ var _score_broadcast_timer: float = 0.0
 ## overlap (see _on_session_started). Min separation between any two spawns.
 var _used_spawns: Array = []
 const MIN_SPAWN_DIST := 1.0
-## True on maps with a low flat ceiling at wall height (backrooms/house) — read
+## True on maps with a low flat ceiling at wall height — read
 ## by net_player to cap wall-climbs so the orbit camera can't poke the ceiling.
 var low_ceiling: bool = false
 
