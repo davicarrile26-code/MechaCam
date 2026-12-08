@@ -47,7 +47,7 @@ var game_mode: int = 0
 var seeker_ids: Array = []
 ## Map the host picked in the lobby; replicated to every player at match start.
 ## Keys must match the bundled choices in NetGame.MAPS.
-var selected_map: String = "backrooms"
+var selected_map: String = "mini_arena"
 ## Host-set round durations (seconds).
 var prep_seconds: float = 45.0
 var seek_seconds: float = 120.0
