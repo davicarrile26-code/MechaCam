@@ -1,12 +1,7 @@
 extends Control
-## Title screen: username, host (with mode) or join (with invite code).
+## Title screen: local profile, host (with mode) or join (with invite code).
 
 const ROOT := "Center/Card/Margin/VBox"
-## How friends reach a peer-hosted game (irrelevant when "Use your own server"
-## is on — that always connects outbound to the configured dedicated server).
-## EOS: Epic Online Services — host from your PC, friends join by code from
-## anywhere (works through CGNAT, no port-forward, no relay to run). LAN: same
-## Wi-Fi only. DIRECT: UPnP port-forward + public IP. RELAY: Noray relay.
 enum HostVia { EOS, LAN, DIRECT, RELAY }
 
 @onready var _username: LineEdit = get_node(ROOT + "/UsernameRow/Username")
@@ -32,52 +27,47 @@ enum HostVia { EOS, LAN, DIRECT, RELAY }
 @onready var _join_row: HBoxContainer = get_node(ROOT + "/JoinRow")
 @onready var _sep: HSeparator = get_node(ROOT + "/Sep")
 var _advanced: CheckBox
-
+var _account_box: VBoxContainer
+var _account_name: LineEdit
+var _account_password: LineEdit
+var _account_status: Label
+var _create_account_btn: Button
+var _login_account_btn: Button
+var _logout_btn: Button
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	# Headless launch hooks (the exported build boots into this menu scene):
-	#   --dedicated [--port=N] [--map=NAME]  -> run as a dedicated server
-	#   --joinserver=IP[:port]               -> auto-join a dedicated server
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s == "--dedicated":
-			get_tree().change_scene_to_file(NetSession.GAME_SCENE)  # net_game handles it
+			get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 			return
 		if s.begins_with("--joinserver="):
 			_auto_join(s.substr("--joinserver=".length()))
 			return
+	_build_account_panel()
 	_mode.clear()
-	_mode.add_item("Normal", 0)         # caught hiders are out
-	_mode.add_item("Infection", 1)      # caught hiders turn seeker
-	_mode.add_item("Double seeker", 2)  # two seekers (needs 3+ players)
+	_mode.add_item("Normal", 0)
+	_mode.add_item("Infection", 1)
+	_mode.add_item("Double seeker", 2)
 	_map.clear()
 	for id in NetGame.MAPS:
 		_map.add_item(NetGame.MAPS[id]["label"])
 		_map.set_item_metadata(_map.item_count - 1, id)
-	_map.select(0)  # default = first map (Sponza)
+	_map.select(0)
 	_host_btn.pressed.connect(_on_host)
 	_join_btn.pressed.connect(_on_join)
 	_join_server_btn.pressed.connect(_on_join_server)
 	_host_via.clear()
-	_host_via.add_item("Online (EOS) — no relay, no VPS", HostVia.EOS)
+	_host_via.add_item("Internet (Epic Relay)", HostVia.EOS)
 	_host_via.add_item("Local network (LAN)", HostVia.LAN)
-	_host_via.add_item("Direct — auto port-forward (internet)", HostVia.DIRECT)
-	_host_via.add_item("Relay (Noray) — works anywhere", HostVia.RELAY)
-	if EOSNet.available:
-		_host_via.select(HostVia.EOS)  # best default: no relay/port-forward/VPS needed
-	else:
-		_host_via.select(HostVia.DIRECT)
+	_host_via.add_item("Direct — auto port-forward", HostVia.DIRECT)
+	_host_via.add_item("Relay (Noray)", HostVia.RELAY)
+	_host_via.select(HostVia.EOS)
 	_host_via.item_selected.connect(_on_host_via_selected)
-	# Server vs peer-host. A configured DEFAULT_SERVER (your VPS) pre-fills the
-	# field for convenience, but the checkbox always STARTS UNCHECKED — the
-	# peer-hosting controls (mode/map/"Friends via"/Host) show by default, and
-	# connecting to a dedicated server is an explicit opt-in click, not a
-	# surprise default that hides the hosting UI.
 	_server_ip.text = NetSession.DEFAULT_SERVER
 	_use_server.button_pressed = false
 	_use_server.toggled.connect(_on_use_server_toggled)
-	# "More options" reveals the host timers + relay override (off by default).
 	_advanced = CheckBox.new()
 	_advanced.text = "More options"
 	_advanced.add_theme_font_size_override("font_size", 13)
@@ -87,7 +77,90 @@ func _ready() -> void:
 	_advanced.toggled.connect(func (_v): _on_use_server_toggled(_use_server.button_pressed))
 	_style_menu()
 	_on_use_server_toggled(_use_server.button_pressed)
+	_update_game_access()
 
+func _build_account_panel() -> void:
+	_account_box = VBoxContainer.new()
+	_account_box.name = "LocalAccountPanel"
+	_account_box.add_theme_constant_override("separation", 7)
+	var heading := Label.new()
+	heading.text = "MECHACAM ACCOUNT · LOCAL"
+	_account_box.add_child(heading)
+	_account_name = LineEdit.new()
+	_account_name.placeholder_text = "Nickname (3–16 characters)"
+	_account_name.max_length = 16
+	_account_box.add_child(_account_name)
+	_account_password = LineEdit.new()
+	_account_password.placeholder_text = "Password (at least 4 characters)"
+	_account_password.secret = true
+	_account_box.add_child(_account_password)
+	var actions := HBoxContainer.new()
+	_create_account_btn = Button.new()
+	_create_account_btn.text = "CREATE ACCOUNT"
+	_create_account_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_create_account_btn.pressed.connect(_on_create_account)
+	actions.add_child(_create_account_btn)
+	_login_account_btn = Button.new()
+	_login_account_btn.text = "LOGIN"
+	_login_account_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_login_account_btn.pressed.connect(_on_login_account)
+	actions.add_child(_login_account_btn)
+	_account_box.add_child(actions)
+	_logout_btn = Button.new()
+	_logout_btn.text = "LOG OUT"
+	_logout_btn.visible = false
+	_logout_btn.pressed.connect(_on_logout)
+	_account_box.add_child(_logout_btn)
+	_account_status = Label.new()
+	_account_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_account_box.add_child(_account_status)
+	var vbox: VBoxContainer = get_node(ROOT)
+	vbox.add_child(_account_box)
+	vbox.move_child(_account_box, 0)
+
+func _on_create_account() -> void:
+	var message := LocalAccounts.create_account(_account_name.text, _account_password.text)
+	if message != "":
+		_account_status.text = message
+		return
+	_account_status.text = "Conta criada neste aparelho: " + LocalAccounts.nickname
+	_after_account_login()
+
+func _on_login_account() -> void:
+	var message := LocalAccounts.login_account(_account_name.text, _account_password.text)
+	if message != "":
+		_account_status.text = message
+		return
+	_account_status.text = "Bem-vindo, " + LocalAccounts.nickname + "!"
+	_after_account_login()
+
+func _after_account_login() -> void:
+	_username.text = LocalAccounts.nickname
+	_account_name.editable = false
+	_account_password.visible = false
+	_create_account_btn.visible = false
+	_login_account_btn.visible = false
+	_logout_btn.visible = true
+	_update_game_access()
+
+func _on_logout() -> void:
+	LocalAccounts.logout()
+	_account_password.clear()
+	_account_password.visible = true
+	_account_name.editable = true
+	_create_account_btn.visible = true
+	_login_account_btn.visible = true
+	_logout_btn.visible = false
+	_account_status.text = "Entre ou crie a conta local para jogar."
+	_update_game_access()
+
+func _update_game_access() -> void:
+	var allowed := LocalAccounts.logged_in
+	_host_btn.disabled = not allowed
+	_join_btn.disabled = not allowed
+	_join_server_btn.disabled = not allowed
+	if not allowed and is_instance_valid(_account_status):
+		_account_status.text = "Entre ou crie uma conta local para jogar."
 
 func _set_busy(text: String) -> void:
 	_status.add_theme_color_override("font_color", Color(0.6, 0.7, 1.0))
@@ -95,17 +168,12 @@ func _set_busy(text: String) -> void:
 	_host_btn.disabled = true
 	_join_btn.disabled = true
 
-
 func _set_error(text: String) -> void:
 	_status.add_theme_color_override("font_color", Color(1, 0.42, 0.42))
 	_status.text = text
-	_host_btn.disabled = false
-	_join_btn.disabled = false
-
+	_update_game_access()
 
 func _style_menu() -> void:
-	# Clean, consistent styling so the card reads as a tidy panel, not a stack of
-	# default grey widgets. Accent-green buttons, dark rounded inputs.
 	var th := Theme.new()
 	th.default_font_size = 15
 	th.set_stylebox("normal", "Button", _sb(Color(0.22, 0.46, 0.33)))
@@ -121,7 +189,6 @@ func _style_menu() -> void:
 	th.set_color("font_color", "OptionButton", Color(0.88, 0.9, 0.95))
 	get_node("Center/Card").theme = th
 
-
 func _sb(c: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
@@ -132,10 +199,7 @@ func _sb(c: Color) -> StyleBoxFlat:
 	s.content_margin_bottom = 7
 	return s
 
-
 func _on_use_server_toggled(on: bool) -> void:
-	# ON: connect to a dedicated VPS — it controls the map / mode / timing, so we
-	# hide those. OFF: host or join peer-to-peer with an invite code.
 	_server_row.visible = on
 	_join_server_btn.visible = on
 	_mode_row.visible = not on
@@ -144,16 +208,12 @@ func _on_use_server_toggled(on: bool) -> void:
 	_host_btn.visible = not on
 	_sep.visible = not on
 	_join_row.visible = not on
-	_advanced.visible = not on  # host-only knobs; irrelevant when joining a server
-	# Tucked away to declutter — sensible defaults (45s hide / 120s seek) and the
-	# relay address from config are used unless the player opens "More options".
+	_advanced.visible = not on
 	_timer_row.visible = _advanced.button_pressed and not on
 	_relay_row.visible = _advanced.button_pressed and not on and _host_via.selected == HostVia.RELAY
 
-
 func _on_host_via_selected(_index: int) -> void:
 	_relay_row.visible = _advanced.button_pressed and _host_via.selected == HostVia.RELAY
-
 
 func _on_join_server() -> void:
 	var addr := _server_ip.text.strip_edges()
@@ -170,18 +230,15 @@ func _on_join_server() -> void:
 		return
 	get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 
-
 func _auto_join(addr: String) -> void:
 	var parts := addr.split(":")
 	var ip := parts[0]
 	var port := int(parts[1]) if parts.size() > 1 else NetSession.PORT
 	var err: int = await NetSession.join_server("Bot%d" % (randi() % 1000), ip, port)
-	print("[joinserver] connect to %s:%d -> %s" % [ip, port, error_string(err)])
 	if err == OK:
 		get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 	else:
 		get_tree().quit(1)
-
 
 func _on_host() -> void:
 	var via := _host_via.selected
@@ -189,56 +246,48 @@ func _on_host() -> void:
 	NetSession.prep_seconds = _hide_spin.value
 	NetSession.seek_seconds = _seek_spin.value
 	NetSession.selected_map = _map.get_item_metadata(_map.selected)
-	NetSession.game_mode = _mode.get_selected_id()  # 0 Normal · 1 Infection · 2 Double
+	NetSession.game_mode = _mode.get_selected_id()
 	var err: int
 	match via:
 		HostVia.EOS:
-			_set_busy("Hosting online (EOS)…")
+			if not EOSNet.available:
+				_set_error("Epic Relay indisponível nesta build. Falta configurar as credenciais EOS e incluir o plugin Android.")
+				return
+			_set_busy("Creating internet room through Epic Relay…")
 			err = await NetSession.host_eos(_username.text, NetSession.Mode.RANDOM)
 		HostVia.RELAY:
-			_set_busy("Connecting to relay…")
+			_set_busy("Connecting to Noray relay…")
 			err = await NetSession.host_game(_username.text, NetSession.Mode.RANDOM, true)
 		HostVia.DIRECT:
-			_set_busy("Hosting… checking your router for internet access…")
+			_set_busy("Checking router for internet access…")
 			err = NetSession.host_direct(_username.text, NetSession.Mode.RANDOM)
 		_:
-			_set_busy("Hosting…")
+			_set_busy("Hosting on local network…")
 			err = await NetSession.host_game(_username.text, NetSession.Mode.RANDOM, false)
 	if err != OK:
-		_set_error("Could not host (%s)." % error_string(err))
+		_set_error("Could not host (" + error_string(err) + "). " + EOSNet.last_error)
 		return
 	get_tree().change_scene_to_file(NetSession.GAME_SCENE)
-
 
 func _on_join() -> void:
 	var code := _code.text
 	var err: int
-	# Route by the SHAPE of the code, not the "Friends via" dropdown — a joiner
-	# should never have to match how the host set up. A short lobby code is EOS;
-	# a 12-hex invite or a raw ip:port is the ENet path. (This is the fix for the
-	# "bad invite code" a friend hit when their dropdown wasn't on EOS.)
 	if _looks_like_eos_code(code):
 		if not EOSNet.available:
-			_set_error("That's an Online (EOS) code, but this copy has no EOS. Extract the WHOLE zip and keep the .dll files next to the .exe, then reopen.")
+			_set_error("Epic Relay indisponível nesta build. Falta configurar as credenciais EOS e incluir o plugin Android.")
 			return
-		_set_busy("Connecting online (EOS)…")
+		_set_busy("Joining internet room through Epic Relay…")
 		err = await NetSession.join_eos(_username.text, code)
 	else:
 		var via_relay := _host_via.selected == HostVia.RELAY
 		NetSession.relay_address = _relay.text if via_relay else ""
 		_set_busy("Connecting…")
-		# LAN and DIRECT joins are identical on the client side — both are just
-		# an outbound connect to an ip:port decoded from the invite code.
 		err = await NetSession.join_game(_username.text, code, via_relay)
 	if err != OK:
 		_set_error("Bad invite code or connection failed (%s)." % error_string(err))
 		return
 	get_tree().change_scene_to_file(NetSession.GAME_SCENE)
 
-
-## An EOS lobby code is 6 chars from the unambiguous alphabet NetSession uses
-## (no 0/O/1/I/L). Anything else — a 12-hex LAN/Direct invite or an ip:port — is
-## not an EOS code.
 func _looks_like_eos_code(code: String) -> bool:
 	var c := code.strip_edges().to_upper()
 	if c.length() != 6:
