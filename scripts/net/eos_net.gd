@@ -19,7 +19,7 @@ const PRODUCT_ID := "54d84ebbd7a54a18aef4a5c6cd062492"
 const SANDBOX_ID := "2002e495d95341258d3ded0a789e2e6c"
 const DEPLOYMENT_ID := "1110b4ec630b446b8735fe413fc049ed"
 const CLIENT_ID := "xyza7891Ayg60Y033PbTZc4mFsl5QSQq"
-const CLIENT_SECRET := ""  # set as a LOCAL-ONLY override — get yours from the Epic dev portal
+const CLIENT_SECRET := ""  # never commit a private client secret to the public repository
 ## 64 hex chars; required by platform_create. Not sensitive for P2P/lobbies.
 const ENCRYPTION_KEY := "1111111111111111111111111111111111111111111111111111111111111111"
 const SOCKET_ID := "meccha"       # shared P2P socket name (host + clients match)
@@ -55,6 +55,14 @@ func _ready() -> void:
 func _initialize() -> void:
 	if _init_done:
 		return
+	var credentials := ConfigFile.new()
+	var secret := CLIENT_SECRET
+	if credentials.load("user://eos_credentials.cfg") == OK:
+		secret = String(credentials.get_value("eos", "client_secret", secret))
+	if secret.is_empty():
+		last_error = "EOS Client Secret not configured. Add it to user://eos_credentials.cfg under [eos] client_secret."
+		push_warning("[eos] " + last_error)
+		return
 	var init_options := EOSInitializeOptions.new()
 	init_options.product_name = PRODUCT_NAME
 	init_options.product_version = PRODUCT_VERSION
@@ -73,7 +81,7 @@ func _initialize() -> void:
 	opts.deployment_id = DEPLOYMENT_ID
 	opts.client_credentials = EOSPlatform_ClientCredentials.new()
 	opts.client_credentials.client_id = CLIENT_ID
-	opts.client_credentials.client_secret = CLIENT_SECRET
+	opts.client_credentials.client_secret = secret
 	opts.encryption_key = ENCRYPTION_KEY
 	if OS.get_name() == "Windows":
 		opts.flags |= EOSPlatform.PF_DISABLE_OVERLAY
