@@ -161,6 +161,7 @@ func _build_map(map_id: String) -> void:
 	node.name = "Map"
 	node.set_script(load(info["script"]))
 	_map_root.add_child(node)
+	_add_void_barriers(node)
 	# One baked reflection probe covering the map: grounded speculars where SSR
 	# can't reach (off-screen / behind-camera surfaces). Baked once, then free.
 	var probe := ReflectionProbe.new()
@@ -173,6 +174,55 @@ func _build_map(map_id: String) -> void:
 	spawn_base = info["spawn"]
 	_apply_lighting(info)
 	print("[net] built map: ", map_id)
+
+
+## Invisible safety volume around the generated map. The side walls stop players
+## leaving the playable footprint; the lower plane catches falls through holes/void.
+func _add_void_barriers(map_node: Node3D) -> void:
+	var has_bounds := false
+	var bounds := AABB()
+	var stack: Array[Node] = [map_node]
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		for child in current.get_children():
+			stack.push_back(child)
+		if current is MeshInstance3D and current.mesh != null:
+			var mesh_node := current as MeshInstance3D
+			var local_box: AABB = map_node.global_transform.affine_inverse() * mesh_node.global_transform * mesh_node.get_aabb()
+			if not has_bounds:
+				bounds = local_box
+				has_bounds = true
+			else:
+				bounds = bounds.merge(local_box)
+	if not has_bounds:
+		bounds = AABB(Vector3(-25.0, -1.0, -25.0), Vector3(50.0, 8.0, 50.0))
+	var margin := 3.0
+	var wall_height := 80.0
+	var wall_y := bounds.position.y + wall_height * 0.5
+	var min_x := bounds.position.x - margin
+	var max_x := bounds.position.x + bounds.size.x + margin
+	var min_z := bounds.position.z - margin
+	var max_z := bounds.position.z + bounds.size.z + margin
+	var depth := maxf(bounds.size.z + margin * 2.0, 8.0)
+	var width := maxf(bounds.size.x + margin * 2.0, 8.0)
+	_add_invisible_box(_map_root, Vector3(min_x, wall_y, bounds.position.z + bounds.size.z * 0.5), Vector3(1.0, wall_height, depth))
+	_add_invisible_box(_map_root, Vector3(max_x, wall_y, bounds.position.z + bounds.size.z * 0.5), Vector3(1.0, wall_height, depth))
+	_add_invisible_box(_map_root, Vector3(bounds.position.x + bounds.size.x * 0.5, wall_y, min_z), Vector3(width, wall_height, 1.0))
+	_add_invisible_box(_map_root, Vector3(bounds.position.x + bounds.size.x * 0.5, wall_y, max_z), Vector3(width, wall_height, 1.0))
+	_add_invisible_box(_map_root, Vector3(bounds.position.x + bounds.size.x * 0.5, bounds.position.y - 6.0, bounds.position.z + bounds.size.z * 0.5), Vector3(width + 4.0, 1.0, depth + 4.0))
+
+
+func _add_invisible_box(parent: Node3D, pos: Vector3, box_size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = 1
+	body.collision_mask = 1
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box_size
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
 
 
 var _last_light_info: Dictionary = {}
