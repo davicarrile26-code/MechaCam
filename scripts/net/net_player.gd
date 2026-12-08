@@ -462,10 +462,16 @@ func _wall_adjust(delta: float) -> void:
 	#     the ceiling slab → blank void" bug can't happen. (The previous check used
 	#     the camera's full reach, which a high Sponza arch tripped far too early.)
 	var v := 0.0
-	if Input.is_action_pressed("jump") or Input.is_action_pressed("move_forward"):
-		v += 1.0
-	if Input.is_action_pressed("move_back"):
-		v -= 1.0
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		if _touch_move.y < -0.2:
+			v = 1.0
+		elif _touch_move.y > 0.2:
+			v = -1.0
+	else:
+		if Input.is_action_pressed("jump") or Input.is_action_pressed("move_forward"):
+			v += 1.0
+		if Input.is_action_pressed("move_back"):
+			v -= 1.0
 	velocity = Vector3.ZERO
 	if v > 0.0:
 		var head_y := global_position.y + _body_top()
@@ -486,7 +492,7 @@ func _wall_adjust(delta: float) -> void:
 	# Sideways along the wall face (A/D = screen left/right). Probe the wall at
 	# the target spot and RE-SNAP flush to the fresh hit, so slightly angled
 	# surfaces stay gapless; if the probe misses (wall edge/corner) don't move.
-	var h := Input.get_axis("move_left", "move_right")
+	var h := _touch_move.x if (OS.has_feature("android") or OS.has_feature("ios")) else Input.get_axis("move_left", "move_right")
 	if absf(h) > 0.001:
 		var tangent := _wall_normal.cross(Vector3.UP).normalized()
 		if tangent.dot(_yaw.global_transform.basis.x) < 0.0:
