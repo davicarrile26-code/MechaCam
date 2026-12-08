@@ -141,4 +141,5 @@ class TouchOverlay extends Control:
 		queue_redraw()
 
 	func _release_move() -> void:
+	(get_parent() as ControlsHud).movement_changed.emit(Vector2.ZERO)
 
