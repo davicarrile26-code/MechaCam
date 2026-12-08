@@ -297,15 +297,22 @@ func _on_menu_closed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Only mouse-look while actually playing (mouse captured). This skips menus,
-	# pause, and the results screen — where the cursor is visible for clicking,
-	# so the camera no longer spins while you try to click a results button.
-	if not _is_mine or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not _is_mine or _menu_open or _pause_open:
 		return
-	if event is InputEventMouseMotion:
-		_yaw.rotate_y(-event.relative.x * mouse_sensitivity)
-		_pitch_angle = clampf(_pitch_angle - event.relative.y * mouse_sensitivity, -1.2, 0.6)
-		_pitch.rotation.x = _pitch_angle
+	# Desktop camera: mouse motion while captured. Mobile camera: swipe on the
+	# right side of the screen; the left side is reserved for the virtual stick.
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_apply_look(event.relative)
+	elif event is InputEventScreenDrag:
+		var screen_width := get_viewport().get_visible_rect().size.x
+		if event.position.x > screen_width * 0.38:
+			_apply_look(event.relative)
+
+
+func _apply_look(relative: Vector2) -> void:
+	_yaw.rotate_y(-relative.x * mouse_sensitivity)
+	_pitch_angle = clampf(_pitch_angle - relative.y * mouse_sensitivity, -1.2, 0.6)
+	_pitch.rotation.x = _pitch_angle
 
 
 func _physics_process(delta: float) -> void:
