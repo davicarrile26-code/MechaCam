@@ -1,5 +1,9 @@
 extends CanvasLayer
 class_name ControlsHud
+
+signal movement_changed(value: Vector2)
+signal fire_pressed
+signal taunt_pressed
 ## Touch controls for mobile. Desktop players keep the keyboard/mouse.
 
 const JOY_RADIUS := 76.0
@@ -78,7 +82,7 @@ class TouchOverlay extends Control:
 
 	func _draw() -> void:
 		var size := get_viewport_rect().size
-		var center := Vector2(112.0, size.y - 132.0)
+		var center := Vector2(size.x * 0.16, size.y * 0.78)
 		draw_circle(center, 76.0, Color(0.06, 0.07, 0.09, 0.42))
 		draw_arc(center, 76.0, 0.0, TAU, 64, Color(1.0, 0.48, 0.16, 0.9), 4.0)
 		var knob := center + stick * 43.0
@@ -86,25 +90,33 @@ class TouchOverlay extends Control:
 		draw_arc(knob, 34.0, 0.0, TAU, 48, Color(1.0, 0.76, 0.42, 0.95), 3.0)
 
 		if is_seeker:
-			var fire_center := Vector2(size.x - 112.0, size.y - 132.0)
+			var fire_center := Vector2(size.x * 0.84, size.y * 0.78)
 			draw_circle(fire_center, 62.0, Color(0.72, 0.12, 0.07, 0.82))
 			draw_arc(fire_center, 62.0, 0.0, TAU, 64, Color(1.0, 0.58, 0.24, 0.98), 4.0)
 			draw_string(ThemeDB.fallback_font, fire_center + Vector2(-30.0, 7.0), "ATIRAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		else:
+			var whistle_center := Vector2(size.x * 0.84, size.y * 0.78)
+			draw_circle(whistle_center, 58.0, Color(0.08, 0.32, 0.22, 0.84))
+			draw_arc(whistle_center, 58.0, 0.0, TAU, 64, Color(0.38, 0.95, 0.62, 0.98), 4.0)
+			draw_string(ThemeDB.fallback_font, whistle_center + Vector2(-34.0, 7.0), "ASSOBIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 	func _input(event: InputEvent) -> void:
 		var size := get_viewport_rect().size
-		var stick_center := Vector2(112.0, size.y - 132.0)
-		var fire_center := Vector2(size.x - 112.0, size.y - 132.0)
+		var stick_center := Vector2(size.x * 0.16, size.y * 0.78)
+		var action_center := Vector2(size.x * 0.84, size.y * 0.78)
 
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				if stick_id == -1 and event.position.distance_to(stick_center) <= 112.0:
+				if stick_id == -1 and event.position.distance_to(stick_center) <= 124.0:
 					stick_id = event.index
 					_update_stick(event.position, stick_center)
 					get_viewport().set_input_as_handled()
-				elif is_seeker and fire_id == -1 and event.position.distance_to(fire_center) <= 78.0:
+				elif fire_id == -1 and event.position.distance_to(action_center) <= 88.0:
 					fire_id = event.index
-					Input.action_press("fire")
+					if is_seeker:
+						(get_parent() as ControlsHud).fire_pressed.emit()
+					else:
+						(get_parent() as ControlsHud).taunt_pressed.emit()
 					get_viewport().set_input_as_handled()
 			else:
 				if event.index == stick_id:
@@ -115,7 +127,6 @@ class TouchOverlay extends Control:
 					get_viewport().set_input_as_handled()
 				if event.index == fire_id:
 					fire_id = -1
-					Input.action_release("fire")
 					get_viewport().set_input_as_handled()
 
 		elif event is InputEventScreenDrag:
@@ -126,12 +137,8 @@ class TouchOverlay extends Control:
 	func _update_stick(pos: Vector2, center: Vector2) -> void:
 		var delta := pos - center
 		stick = delta.limit_length(76.0) / 76.0
-		Input.action_press("move_right", maxf(stick.x, 0.0))
-		Input.action_press("move_left", maxf(-stick.x, 0.0))
-		Input.action_press("move_back", maxf(stick.y, 0.0))
-		Input.action_press("move_forward", maxf(-stick.y, 0.0))
+		(get_parent() as ControlsHud).movement_changed.emit(stick)
 		queue_redraw()
 
 	func _release_move() -> void:
-		for action in ["move_right", "move_left", "move_back", "move_forward"]:
-			Input.action_release(action)
+
