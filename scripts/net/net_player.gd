@@ -143,6 +143,7 @@ func _ready() -> void:
 		controls.fire_pressed.connect(_on_touch_fire)
 		controls.taunt_pressed.connect(_on_touch_taunt)
 		controls.wall_pressed.connect(_on_touch_wall)
+		controls.paint_pressed.connect(_on_touch_paint)
 		controls.show_for(is_seeker())
 		_pause_menu = PAUSE_MENU.instantiate()
 		add_child(_pause_menu)
@@ -281,6 +282,12 @@ func _on_touch_wall() -> void:
 	if not _is_mine or is_seeker() or not _can_act() or _pause_open or caught or _menu_open:
 		return
 	_toggle_wall_stick()
+
+
+func _on_touch_paint() -> void:
+	if not _is_mine or is_seeker() or not _can_act() or _pause_open or caught or _paint_menu == null:
+		return
+	_toggle_menu(_paint_menu)
 
 
 func _toggle_wall_stick() -> void:
