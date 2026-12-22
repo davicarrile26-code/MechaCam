@@ -1,6 +1,7 @@
 name: Build MechaCam Android
 
 on:
+  pull_request:
   push:
     branches: [main]
     paths:

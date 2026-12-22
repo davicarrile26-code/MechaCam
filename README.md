@@ -224,3 +224,15 @@ Read **[CONTRIBUTING.md](CONTRIBUTING.md)** before you start.
 The game's original code is released under the **MIT License** — see
 [LICENSE](LICENSE). Bundled third-party components (the Epic EOS SDK, Sponza,
 netfox, etc.) keep their own licenses — see [NOTICES.md](NOTICES.md).
+
+
+## iPhone + Android cross-play
+
+The iOS export uses the same Godot project, multiplayer protocol, EOS product/lobby configuration, and bundle of maps as Android. Do not create a separate iOS game server: Android and iPhone clients must join the same lobby/code.
+
+- **LAN:** both devices can connect over the same Wi-Fi using the existing ENet/LAN flow. iOS asks permission for local-network access.
+- **Online:** use the existing EOS lobby flow on both platforms. The GD-EOS iOS framework is included in `addons/gd-eos/bin/ios`; EOS credentials still need to be configured for the build, and the iOS plugin must be enabled in the Godot project.
+- **Export:** iOS export creates an Xcode project (not a directly installable IPA) because Apple signing requires Xcode and an Apple Developer Team ID. Replace the placeholder `TEAMID0000` in `export_presets.cfg` with your real 10-character Team ID before signing/distributing.
+- **Build requirements:** macOS + Xcode + Godot 4.6 export templates. Open `builds/ios/MechaCam.xcodeproj` in Xcode, select your Apple development team, then build for a device or archive for TestFlight.
+
+The iOS preset targets iPhone, ARM64, iOS 13+, and includes the local-network permission description. The Android and iOS builds share the same app bundle identifier family and multiplayer backend; they are not separate matchmaking pools.

@@ -1,0 +1,81 @@
+name: Build MechaCam iOS Xcode project
+
+on:
+  pull_request:
+    paths:
+      - "**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Export iOS project (unsigned)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository (including Git LFS assets)
+        uses: actions/checkout@v5
+        with:
+          lfs: true
+
+      - name: Install Godot 4.6 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_macos.universal.zip \
+            -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot" -path '*/Contents/MacOS/Godot' -type f -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found in the downloaded archive"
+            exit 1
+          fi
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+
+          curl -L --fail --retry 3 \
+            https://github.com/godotengine/godot-builds/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz \
+            -o "$RUNNER_TEMP/templates.tpz"
+          mkdir -p "$RUNNER_TEMP/templates"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/4.6.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          cp "$RUNNER_TEMP/templates/templates/"* "$TEMPLATE_DIR/"
+
+      - name: Import project resources
+        run: '"$GODOT_BIN" --headless --editor --path . --import --quit'
+
+      - name: Export iOS Xcode project
+        run: |
+          mkdir -p builds/ios
+          "$GODOT_BIN" --headless --path . --export-debug "iOS" builds/ios/MechaCam
+
+      - name: Validate generated Xcode project
+        run: |
+          PROJECT="$(find builds/ios -maxdepth 3 -name 'MechaCam.xcodeproj' -type d -print -quit)"
+          if [ -z "$PROJECT" ]; then
+            echo "Godot did not generate MechaCam.xcodeproj"
+            find builds/ios -maxdepth 4 -print
+            exit 1
+          fi
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Package Xcode project
+        run: |
+          cd builds/ios
+          zip -qr ../../MechaCam-iOS-Xcode.zip .
+
+      - name: Upload iOS Xcode project
+        uses: actions/upload-artifact@v4
+        with:
+          name: MechaCam-iOS-Xcode
+          path: MechaCam-iOS-Xcode.zip
+          if-no-files-found: error
+          retention-days: 14
